@@ -27,7 +27,7 @@ export const Header = memo(function Header() {
   const tabs = [
     { id: TabId.Dashboard, label: t.tabDashboard || 'Air Telemetry', icon: '📡' },
     { id: TabId.Routine, label: t.tabRoutine || 'Routine Optimizer', icon: '⏰' },
-    { id: TabId.Transit, label: t.tabTransit || 'Low-Emission Transit', icon: '🚇' },
+    { id: TabId.Transit, label: t.tabTransit || 'Route Optimizer AI', icon: '🚇' },
     { id: TabId.IAQ, label: t.tabIAQ || 'Indoor Air & Hacks', icon: '🌿' },
     { id: TabId.Community, label: t.tabCommunity || 'Community Action', icon: '🤝' },
   ];

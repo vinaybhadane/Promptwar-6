@@ -8,6 +8,7 @@ import type {
   UrbanZone,
   PersonaProfile,
   DailyRoutinePlan,
+  AiRoutePlan,
   Language,
 } from '@/types';
 
@@ -17,11 +18,11 @@ export interface RoutineRequestPayload {
   language: Language;
 }
 
-export interface CommuteRequestPayload {
-  originZone: string;
-  destZone: string;
-  distanceKm: number;
-  currentAQI: number;
+export interface RouteOptimizerRequestPayload {
+  origin: string;
+  destination: string;
+  zone: UrbanZone;
+  language: Language;
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || '';
@@ -64,5 +65,20 @@ export const apiService = {
 
     const data = await res.json();
     return data.advisory as string;
+  },
+
+  async optimizeRoute(payload: RouteOptimizerRequestPayload): Promise<AiRoutePlan> {
+    const res = await fetch(`${API_BASE}/api/route-optimizer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({ error: 'Network error' }));
+      throw new Error(errorData.error || `HTTP ${res.status} failed to optimize route`);
+    }
+
+    return (await res.json()) as AiRoutePlan;
   },
 };

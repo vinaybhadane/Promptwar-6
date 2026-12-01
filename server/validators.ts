@@ -62,3 +62,18 @@ export function validatePersona(p: unknown): p is ValidatedPersona {
 
   return true;
 }
+
+export function validateRouteWaypoint(text: unknown): string | null {
+  const clean = sanitizeText(text, 120);
+  return clean.length >= 2 ? clean : null;
+}
+
+export function validateAiRouteResponse(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) return false;
+  const obj = data as Record<string, unknown>;
+  if (typeof obj.routeSummary !== 'string' || obj.routeSummary.length === 0) return false;
+  if (!isFiniteNumber(obj.totalDistanceKm) || obj.totalDistanceKm <= 0) return false;
+  if (!Array.isArray(obj.corridorSteps) || obj.corridorSteps.length === 0) return false;
+  if (!Array.isArray(obj.modalComparisons) || obj.modalComparisons.length === 0) return false;
+  return true;
+}

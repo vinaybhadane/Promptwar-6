@@ -1,19 +1,24 @@
 // ============================================================
 // src/test/routing.test.ts
-// Tier 2: Graph Pathfinding & React Hook State Tests
+// Tier 2: Graph Pathfinding & GenAI Route Hook State Tests
 // Per TESTING_STANDARDS.md §3 (Tier 2)
 // ============================================================
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { dijkstraLowestExposure, type PathEdge } from '@/lib/aqiCompute';
 import { useExposureRouting } from '@/hooks/useExposureRouting';
 import { AppContextProvider } from '@/context/AppContext';
 import { TRANSIT_GRAPH } from '@/lib/constants';
+import { apiService } from '@/services/apiService';
 import React, { type ReactNode } from 'react';
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   React.createElement(AppContextProvider, null, children);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('dijkstraLowestExposure algorithm', () => {
   it('finds lowest exposure path between origin and destination', () => {
@@ -24,7 +29,6 @@ describe('dijkstraLowestExposure algorithm', () => {
       expect(result.path[result.path.length - 1]).toBe('N-WORK');
       expect(result.totalDistance).toBeGreaterThan(0);
       expect(result.totalExposure).toBeGreaterThan(0);
-      // Confirms bypass of high-smog junction
       expect(result.path).not.toContain('N-JUNCTION');
     }
   });
@@ -53,40 +57,74 @@ describe('dijkstraLowestExposure algorithm', () => {
   });
 });
 
-describe('useExposureRouting hook', () => {
-  it('initializes with default home-to-work waypoints and calculates route', () => {
+describe('useExposureRouting hook (Strict GenAI)', () => {
+  it('initializes empty with no hardcoded route plan', () => {
     const { result } = renderHook(() => useExposureRouting(), { wrapper });
-
-    expect(result.current.originId).toBe('N-HOME');
-    expect(result.current.destinationId).toBe('N-WORK');
-    expect(result.current.originNode.name).toContain('Residential Heights');
-    expect(result.current.destNode.name).toContain('City Financial Tower');
-    expect(result.current.lowestExposureResult).not.toBeNull();
-    expect(result.current.pathNodes.length).toBeGreaterThan(1);
-    expect(result.current.modalComparisons.length).toBe(7);
+    expect(result.current.origin).toBe('');
+    expect(result.current.destination).toBe('');
+    expect(result.current.routePlan).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.errorMessage).toBeNull();
   });
 
-  it('updates origin and recalculates path trajectory', () => {
+  it('sets validation error when optimizeWithAi runs with empty inputs', async () => {
+    const { result } = renderHook(() => useExposureRouting(), { wrapper });
+    await act(async () => {
+      await result.current.optimizeWithAi();
+    });
+    expect(result.current.errorMessage).toContain('origin and destination');
+    expect(result.current.routePlan).toBeNull();
+  });
+
+  it('populates routePlan from GenAI apiService response without hardcoded fallback', async () => {
+    const mockPlan = {
+      generatedAt: 1700000000000,
+      origin: 'Connaught Place',
+      destination: 'Noida Sector 62',
+      recommendedMode: 'Underground Metro',
+      totalDistanceKm: 18.2,
+      totalExposureCost: 9.4,
+      routeSummary: 'Take Blue Line underground rail to avoid surface inversion smog.',
+      corridorSteps: [
+        {
+          stepNumber: 1,
+          location: 'Rajiv Chowk Metro',
+          segmentType: 'metro' as const,
+          distanceKm: 16.5,
+          exposureLevel: 'low' as const,
+          guidance: 'Remain underground during peak AQI.',
+        },
+      ],
+      modalComparisons: [
+        {
+          mode: 'metro',
+          modeLabel: 'Underground Metro',
+          durationMinutes: 34,
+          distanceKm: 18.2,
+          pm25ExposureDoseUg: 11.2,
+          co2EmissionsKg: 0.36,
+          healthRiskRating: 'minimal' as const,
+          isRecommended: true,
+          advisory: 'Lowest exposure underground corridor.',
+        },
+      ],
+    };
+
+    const spy = vi.spyOn(apiService, 'optimizeRoute').mockResolvedValue(mockPlan);
     const { result } = renderHook(() => useExposureRouting(), { wrapper });
 
     act(() => {
-      result.current.setOrigin('N-PARK');
+      result.current.setOrigin('Connaught Place');
+      result.current.setDestination('Noida Sector 62');
     });
 
-    expect(result.current.originId).toBe('N-PARK');
-    expect(result.current.originNode.name).toContain('Riverside Park');
-    expect(result.current.lowestExposureResult?.path[0]).toBe('N-PARK');
-  });
-
-  it('updates destination and updates transit modal comparison metrics', () => {
-    const { result } = renderHook(() => useExposureRouting(), { wrapper });
-
-    act(() => {
-      result.current.setDestination('N-METRO-HUB');
+    await act(async () => {
+      await result.current.optimizeWithAi();
     });
 
-    expect(result.current.destinationId).toBe('N-METRO-HUB');
-    expect(result.current.destNode.name).toContain('Metro Interchange');
-    expect(result.current.lowestExposureResult?.path.slice(-1)[0]).toBe('N-METRO-HUB');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(result.current.routePlan?.origin).toBe('Connaught Place');
+    expect(result.current.routePlan?.modalComparisons[0].modeLabel).toBe('Underground Metro');
+    expect(result.current.errorMessage).toBeNull();
   });
 });

@@ -79,18 +79,18 @@ describe('DailyRoutineOptimizer Rendering', () => {
 });
 
 describe('TransitPlanner Rendering', () => {
-  it('renders route waypoints selectors, breadcrumb path, and comparison table', () => {
+  it('renders Route Optimizer AI inputs, submit button, and non-hardcoded ready state', () => {
     render(
       <AppContextProvider>
         <TransitPlanner />
       </AppContextProvider>
     );
 
-    expect(screen.getByText(/Low-Exposure Commute & Transit Path Optimizer/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Commute Origin Waypoint/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Destination Waypoint/i)).toBeInTheDocument();
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.getByText('Underground Metro')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Route Optimizer AI/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Commute Origin Location/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Destination Location/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Optimize Route with Gemini AI/i })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
 

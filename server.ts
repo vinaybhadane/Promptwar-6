@@ -6,16 +6,15 @@
 // Per SECURITY.md, EFFICIENCY.md, and docs/DECISIONS.md ADR-003
 // ============================================================
 
+import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
 import { insightCache, hashPayload, pruneCache } from './server/cache';
-import { validateZone, validatePersona, sanitizeText } from './server/validators';
+import { validateZone, validatePersona, validateRouteWaypoint, sanitizeText } from './server/validators';
 import { helmetMiddleware, corsMiddleware, aiRateLimiter, safeErrorHandler } from './server/middleware';
 import { getAiRoutineInsights, getEmergencyAdvisoryText } from './server/aiService';
-
-dotenv.config();
+import { getAiRouteOptimization } from './server/routeAiService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,6 +78,38 @@ app.post('/api/emergency-advisory', aiRateLimiter, async (req: Request, res: Res
   pruneCache();
   insightCache.set(cacheKey, { data: advisory, cachedAt: Date.now() });
   return res.status(200).json({ advisory });
+});
+
+// 5. Strict GenAI Low-Exposure Route Optimizer Endpoint
+app.post('/api/route-optimizer', aiRateLimiter, async (req: Request, res: Response) => {
+  const { origin, destination, zone, language = 'en' } = req.body;
+  const cleanOrigin = validateRouteWaypoint(origin);
+  const cleanDestination = validateRouteWaypoint(destination);
+
+  if (!cleanOrigin || !cleanDestination) {
+    return res.status(400).json({ error: 'Valid origin and destination locations (min 2 chars) are required.' });
+  }
+  if (!validateZone(zone)) {
+    return res.status(400).json({ error: 'Invalid zone telemetry payload.' });
+  }
+
+  const cleanLang = sanitizeText(language, 10) || 'en';
+  const cacheKey = hashPayload({ type: 'route', cleanOrigin, cleanDestination, zoneId: zone.zoneId, aqi: zone.aqi, cleanLang });
+  if (insightCache.has(cacheKey)) {
+    return res.status(200).json(insightCache.get(cacheKey)!.data);
+  }
+
+  try {
+    const routePlan = await getAiRouteOptimization(cleanOrigin, cleanDestination, zone, cleanLang);
+    pruneCache();
+    insightCache.set(cacheKey, { data: routePlan, cachedAt: Date.now() });
+    return res.status(200).json(routePlan);
+  } catch (err) {
+    console.error('[AI ROUTE OPTIMIZER LOG] Gemini generation failed:', err);
+    return res.status(503).json({
+      error: 'Gemini AI Route Optimizer is unavailable. Ensure a valid GEMINI_API_KEY is configured and try again.',
+    });
+  }
 });
 
 // 5. Static Assets & Express 5 Named Splat Fallback

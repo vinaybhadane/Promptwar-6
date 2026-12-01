@@ -32,7 +32,7 @@ export const TransitComparisonTable = memo(function TransitComparisonTable({
         <tbody className="divide-y divide-slate-800/60">
           {modalComparisons.map((item) => (
             <tr
-              key={item.mode}
+              key={`${item.mode}-${item.modeLabel}`}
               className={`hover:bg-slate-800/30 transition-colors ${
                 item.isRecommended ? 'bg-emerald-950/20 font-semibold' : ''
               }`}

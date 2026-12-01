@@ -1,85 +1,57 @@
 // ============================================================
 // src/hooks/useExposureRouting.ts
-// Dijkstra pathfinder & multi-modal exposure comparison hook
+// Strict GenAI route optimization & multi-modal exposure comparison hook
 // Per CODING_CONVENTIONS.md §1 & ARCHITECTURE_PATTERNS.md §2.2
 // ============================================================
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useAppContext } from '@/context/AppContext';
-import {
-  dijkstraLowestExposure,
-  calculateCommuteMetrics,
-} from '@/lib/aqiCompute';
-import {
-  TRANSIT_NODES,
-  TRANSIT_GRAPH,
-} from '@/lib/constants';
-import {
-  TransitMode,
-  type TransitRouteComparison,
-} from '@/types';
+import { apiService } from '@/services/apiService';
+import type { AiRoutePlan } from '@/types';
 
 export function useExposureRouting() {
-  const { selectedZone } = useAppContext();
-  const [originId, setOriginId] = useState<string>('N-HOME');
-  const [destinationId, setDestinationId] = useState<string>('N-WORK');
+  const { selectedZone, language } = useAppContext();
+  const [origin, setOrigin] = useState<string>('');
+  const [destination, setDestination] = useState<string>('');
+  const [routePlan, setRoutePlan] = useState<AiRoutePlan | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const originNode = useMemo(() => {
-    return TRANSIT_NODES.find((n) => n.id === originId) || TRANSIT_NODES[0];
-  }, [originId]);
+  const optimizeWithAi = useCallback(async () => {
+    const cleanOrigin = origin.trim();
+    const cleanDest = destination.trim();
+    if (cleanOrigin.length < 2 || cleanDest.length < 2) {
+      setErrorMessage('Please enter both origin and destination locations (at least 2 characters).');
+      return;
+    }
 
-  const destNode = useMemo(() => {
-    return TRANSIT_NODES.find((n) => n.id === destinationId) || TRANSIT_NODES[TRANSIT_NODES.length - 1];
-  }, [destinationId]);
-
-  const lowestExposureResult = useMemo(() => {
-    return dijkstraLowestExposure(TRANSIT_GRAPH, originId, destinationId);
-  }, [originId, destinationId]);
-
-  const pathNodes = useMemo(() => {
-    if (!lowestExposureResult) return [];
-    return lowestExposureResult.path.map(
-      (nodeId) => TRANSIT_NODES.find((n) => n.id === nodeId) || { id: nodeId, name: nodeId, zoneId: '', isMetro: false, isCleanCorridor: false }
-    );
-  }, [lowestExposureResult]);
-
-  const routeDistanceKm = useMemo(() => {
-    return lowestExposureResult?.totalDistance || 8.0;
-  }, [lowestExposureResult]);
-
-  const modalComparisons = useMemo<TransitRouteComparison[]>(() => {
-    const modes = [
-      TransitMode.Metro,
-      TransitMode.ElectricBus,
-      TransitMode.DieselBus,
-      TransitMode.Cycling,
-      TransitMode.Walking,
-      TransitMode.EV,
-      TransitMode.GasCar,
-    ];
-
-    return modes.map((mode) => calculateCommuteMetrics(routeDistanceKm, mode, selectedZone.aqi));
-  }, [routeDistanceKm, selectedZone.aqi]);
-
-  const setOrigin = useCallback((id: string) => {
-    setOriginId(id);
-  }, []);
-
-  const setDestination = useCallback((id: string) => {
-    setDestinationId(id);
-  }, []);
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const plan = await apiService.optimizeRoute({
+        origin: cleanOrigin,
+        destination: cleanDest,
+        zone: selectedZone,
+        language,
+      });
+      setRoutePlan(plan);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to generate AI route optimization right now.';
+      setErrorMessage(msg);
+      setRoutePlan(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [origin, destination, selectedZone, language]);
 
   return {
-    nodes: TRANSIT_NODES,
-    originId,
-    destinationId,
-    originNode,
-    destNode,
+    origin,
+    destination,
     setOrigin,
     setDestination,
-    lowestExposureResult,
-    pathNodes,
-    routeDistanceKm,
-    modalComparisons,
+    routePlan,
+    isLoading,
+    errorMessage,
+    optimizeWithAi,
   };
 }

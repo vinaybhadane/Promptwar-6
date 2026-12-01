@@ -14,7 +14,7 @@ export interface TransitNode {
 }
 
 export interface TransitRouteComparison {
-  mode: TransitMode;
+  mode: TransitMode | string;
   modeLabel: string;
   durationMinutes: number;
   distanceKm: number;
@@ -23,6 +23,27 @@ export interface TransitRouteComparison {
   healthRiskRating: 'minimal' | 'low' | 'moderate' | 'severe';
   isRecommended: boolean;
   advisory: string;
+}
+
+export interface CorridorStep {
+  stepNumber: number;
+  location: string;
+  segmentType: 'metro' | 'clean-corridor' | 'surface' | 'walking';
+  distanceKm: number;
+  exposureLevel: 'low' | 'moderate' | 'high';
+  guidance: string;
+}
+
+export interface AiRoutePlan {
+  generatedAt: number;
+  origin: string;
+  destination: string;
+  recommendedMode: string;
+  totalDistanceKm: number;
+  totalExposureCost: number;
+  routeSummary: string;
+  corridorSteps: CorridorStep[];
+  modalComparisons: TransitRouteComparison[];
 }
 
 export interface IAQRoomConfig {

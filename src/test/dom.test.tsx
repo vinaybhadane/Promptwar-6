@@ -23,10 +23,10 @@ describe('Tab Navigation Interactions', () => {
     fireEvent.click(routineTab);
     expect(screen.getByText(/GenAI Daily Routine & Smog Exposure Optimizer/i)).toBeInTheDocument();
 
-    // Click Transit tab
-    const transitTab = screen.getByRole('tab', { name: /Low-Emission Transit/i });
+    // Click Transit / Route Optimizer AI tab
+    const transitTab = screen.getByRole('tab', { name: /Route Optimizer AI/i });
     fireEvent.click(transitTab);
-    expect(screen.getByText(/Low-Exposure Commute & Transit Path Optimizer/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Route Optimizer AI/i })).toBeInTheDocument();
 
     // Click IAQ tab
     const iaqTab = screen.getByRole('tab', { name: /Indoor Air & Hacks/i });
