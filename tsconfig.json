@@ -21,6 +21,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "server.ts", "vite.config.ts"],
-  "exclude": ["src/test"]
+  "include": ["src", "server.ts", "server", "vite.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }

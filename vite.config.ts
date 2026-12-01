@@ -30,7 +30,6 @@ export default defineConfig({
       },
     },
   },
-  // @ts-expect-error Vitest configuration support
   test: {
     globals: true,
     environment: 'jsdom',
