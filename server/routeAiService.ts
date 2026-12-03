@@ -66,13 +66,13 @@ export async function getAiRouteOptimization(
   zone: ValidatedZone,
   cleanLang: string
 ): Promise<Record<string, unknown>> {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = (process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY_MISSING');
   }
 
   const prompt = buildRoutePrompt(origin, destination, zone, cleanLang);
-  const rawText = await generateGeminiText(apiKey, prompt);
+  const rawText = await generateGeminiText(apiKey, prompt, true);
   const jsonMatch = rawText.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     throw new Error('GEMINI_INVALID_JSON');

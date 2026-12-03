@@ -64,7 +64,8 @@ describe('POST /api/route-optimizer (Strict GenAI)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('returns 503 when GEMINI_API_KEY is missing (no hardcoded fallback)', async () => {
+  it('returns 503 when API key is missing (no hardcoded fallback)', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('GEMINI_API_KEY', '');
     const res = await fetch(`${baseUrl}/api/route-optimizer`, {
       method: 'POST',
@@ -82,7 +83,8 @@ describe('POST /api/route-optimizer (Strict GenAI)', () => {
     expect(data.error).toContain('Gemini AI Route Optimizer is unavailable');
   });
 
-  it('returns 200 with validated Gemini JSON route plan when API succeeds', async () => {
+  it('returns 200 with validated AI JSON route plan when API succeeds', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('GEMINI_API_KEY', 'mock-test-key');
     mockGenerateContent.mockResolvedValueOnce({
       response: {

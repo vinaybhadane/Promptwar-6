@@ -7,7 +7,8 @@ import { generateGeminiText } from './geminiCaller';
 import type { ValidatedPersona, ValidatedZone } from './validators';
 
 function getActiveApiKey(): string {
-  return process.env.NODE_ENV === 'test' ? '' : (process.env.GEMINI_API_KEY || '').trim();
+  if (process.env.NODE_ENV === 'test') return '';
+  return (process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY || '').trim();
 }
 
 function buildHourlySlots(persona: ValidatedPersona, zone: ValidatedZone) {
@@ -90,7 +91,7 @@ Language: ${cleanLang}
 Return ONLY a strict valid JSON object matching this structure:
 {"generatedAt": ${Date.now()}, "persona": "${persona.name}", "optimalOutdoorWindow": {"startHour": 13, "endHour": 16, "rationale": "Clear scientific explanation"}, "hourlySchedule": [{"hour": 8, "timeLabel": "08:00", "activity": "Activity", "recommendation": "indoor-only", "predictedAQI": ${zone.aqi}, "smogDispersionFactor": 0.4, "inversionLikelihood": "high", "healthImpactNotes": "Impact", "environmentalOffsetNotes": "Offset"}], "totalExposureScore": 120, "carbonOffsetKg": 4.2, "generalAdvice": ["string"]}`;
 
-      const rawText = await generateGeminiText(apiKey, prompt);
+      const rawText = await generateGeminiText(apiKey, prompt, true);
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (jsonMatch) return JSON.parse(jsonMatch[0]);
     } catch (err) {

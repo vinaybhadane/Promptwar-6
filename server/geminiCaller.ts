@@ -1,13 +1,46 @@
 // ============================================================
 // server/geminiCaller.ts
-// Shared Gemini 3.1 Flash Lite transport with GEMINI_BASE_URL proxy
-// and Vertex AI Express global endpoint fallback on regional 400 blocks
+// Shared AI transport supporting Groq (gsk_ keys) and Gemini 3.1 Flash Lite
 // ============================================================
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const MODEL_ID = 'gemini-3.1-flash-lite';
-const VERTEX_ENDPOINT = `https://aiplatform.googleapis.com/v1/publishers/google/models/${MODEL_ID}:generateContent`;
+const GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODEL = 'openai/gpt-oss-20b';
+const VERTEX_ENDPOINT = `https://aiplatform.googleapis.com/v1/publishers/google/models/${GEMINI_MODEL}:generateContent`;
+
+/**
+ * Calls Groq Chat Completions API when configured with a Groq API key.
+ */
+async function callGroq(apiKey: string, prompt: string): Promise<string> {
+  const payload: Record<string, unknown> = {
+    model: GROQ_MODEL,
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.2,
+    max_tokens: 4096,
+    reasoning_effort: 'low',
+  };
+
+  const res = await fetch(GROQ_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => res.statusText);
+    throw new Error(`GROQ_ERROR_${res.status}: ${errText}`);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return data.choices?.[0]?.message?.content || '';
+}
 
 /**
  * Calls Vertex AI Express global endpoint when consumer endpoint rejects regional IPs.
@@ -31,15 +64,23 @@ async function callVertexExpress(apiKey: string, prompt: string): Promise<string
 }
 
 /**
- * Executes a prompt against Gemini 3.1 Flash Lite with optional GEMINI_BASE_URL relay
+ * Executes a prompt using Groq (for gsk_ keys) or Gemini with optional GEMINI_BASE_URL
  * and automatic Vertex Express fallback on regional location 400 errors.
  */
-export async function generateGeminiText(apiKey: string, prompt: string): Promise<string> {
+export async function generateGeminiText(
+  apiKey: string,
+  prompt: string,
+  _expectJson = false
+): Promise<string> {
+  if (apiKey.startsWith('gsk_')) {
+    return callGroq(apiKey, prompt);
+  }
+
   const baseUrl = (process.env.GEMINI_BASE_URL || '').trim();
   const client = new GoogleGenerativeAI(apiKey);
   const model = baseUrl
-    ? client.getGenerativeModel({ model: MODEL_ID }, { baseUrl })
-    : client.getGenerativeModel({ model: MODEL_ID });
+    ? client.getGenerativeModel({ model: GEMINI_MODEL }, { baseUrl })
+    : client.getGenerativeModel({ model: GEMINI_MODEL });
 
   try {
     const aiResponse = await model.generateContent(prompt);
