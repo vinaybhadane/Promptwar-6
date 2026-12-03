@@ -3,11 +3,12 @@
 // Server-side Gemini 3.1 Flash Lite gateway with deterministic heuristic fallback
 // ============================================================
 
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateGeminiText } from './geminiCaller';
 import type { ValidatedPersona, ValidatedZone } from './validators';
 
-const geminiApiKey = process.env.NODE_ENV === 'test' ? '' : (process.env.GEMINI_API_KEY || '');
-const aiClient = geminiApiKey ? new GoogleGenerativeAI(geminiApiKey) : null;
+function getActiveApiKey(): string {
+  return process.env.NODE_ENV === 'test' ? '' : (process.env.GEMINI_API_KEY || '').trim();
+}
 
 function buildHourlySlots(persona: ValidatedPersona, zone: ValidatedZone) {
   const isHighRisk = persona.sensitivityLevel === 'high' || zone.aqi > 150;
@@ -77,9 +78,9 @@ export function generateHeuristicRoutine(persona: ValidatedPersona, zone: Valida
 }
 
 export async function getAiRoutineInsights(persona: ValidatedPersona, zone: ValidatedZone, cleanLang: string) {
-  if (aiClient) {
+  const apiKey = getActiveApiKey();
+  if (apiKey) {
     try {
-      const model = aiClient.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
       const prompt = `You are AeroGuard AI, an expert pulmonary health specialist and urban atmospheric scientist.
 Generate a structured JSON response for a daily smog defense routine.
 Profile: ${persona.name} (${persona.subCategory}, Sensitivity: ${persona.sensitivityLevel})
@@ -89,8 +90,8 @@ Language: ${cleanLang}
 Return ONLY a strict valid JSON object matching this structure:
 {"generatedAt": ${Date.now()}, "persona": "${persona.name}", "optimalOutdoorWindow": {"startHour": 13, "endHour": 16, "rationale": "Clear scientific explanation"}, "hourlySchedule": [{"hour": 8, "timeLabel": "08:00", "activity": "Activity", "recommendation": "indoor-only", "predictedAQI": ${zone.aqi}, "smogDispersionFactor": 0.4, "inversionLikelihood": "high", "healthImpactNotes": "Impact", "environmentalOffsetNotes": "Offset"}], "totalExposureScore": 120, "carbonOffsetKg": 4.2, "generalAdvice": ["string"]}`;
 
-      const aiResponse = await model.generateContent(prompt);
-      const jsonMatch = aiResponse.response.text().match(/\{[\s\S]*\}/);
+      const rawText = await generateGeminiText(apiKey, prompt);
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (jsonMatch) return JSON.parse(jsonMatch[0]);
     } catch (err) {
       console.error('[AI GATEWAY LOG] Routine generation fallback triggered:', err);
@@ -100,12 +101,11 @@ Return ONLY a strict valid JSON object matching this structure:
 }
 
 export async function getEmergencyAdvisoryText(zone: ValidatedZone, cleanLang: string): Promise<string> {
-  if (aiClient) {
+  const apiKey = getActiveApiKey();
+  if (apiKey) {
     try {
-      const model = aiClient.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
       const prompt = `You are AeroGuard AI public safety broadcaster. Generate an urgent 2-sentence public safety smog advisory in language "${cleanLang}" for ${zone.zoneName} reporting AQI ${zone.aqi} (PM2.5: ${zone.pm25} ug/m3, boundary inversion: ${zone.inversionRisk}). Focus on masks, indoor sealing, and vulnerable resident welfare. Return ONLY the advisory text.`;
-      const aiResponse = await model.generateContent(prompt);
-      const text = aiResponse.response.text().trim();
+      const text = (await generateGeminiText(apiKey, prompt)).trim();
       if (text) return text;
     } catch (err) {
       console.error('[AI ADVISORY LOG] Falling back to default advisory:', err);

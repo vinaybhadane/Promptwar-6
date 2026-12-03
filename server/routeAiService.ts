@@ -3,7 +3,7 @@
 // Strict Gemini 3.1 Flash Lite route optimization gateway (Zero hardcoded fallback)
 // ============================================================
 
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { generateGeminiText } from './geminiCaller';
 import { validateAiRouteResponse, type ValidatedZone } from './validators';
 
 /**
@@ -71,12 +71,8 @@ export async function getAiRouteOptimization(
     throw new Error('GEMINI_API_KEY_MISSING');
   }
 
-  const client = new GoogleGenerativeAI(apiKey);
-  const model = client.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
   const prompt = buildRoutePrompt(origin, destination, zone, cleanLang);
-
-  const aiResponse = await model.generateContent(prompt);
-  const rawText = aiResponse.response.text();
+  const rawText = await generateGeminiText(apiKey, prompt);
   const jsonMatch = rawText.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
     throw new Error('GEMINI_INVALID_JSON');
